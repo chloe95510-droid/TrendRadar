@@ -2,6 +2,9 @@
 import streamlit as st
 import time
 import re
+import logging
+
+logger = logging.getLogger(__name__)
 from google.genai import errors
 
 from data_collector import collect_videos
@@ -210,12 +213,13 @@ def retry_ai(function, *args):
         try:
             return function(*args)
 
-        except errors.ServerError as error:
+        except errors.APIError as error:
 
-            if error.code != 503 or attempt == 2:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 2:
                 raise
 
-            time.sleep(10 * (attempt + 1))
+            st.info("The AI service is busy. Retrying automatically...")
+            time.sleep(5 * (attempt + 1))
 
 
 def section_header(number, title):
@@ -365,6 +369,9 @@ if submitted:
 
         st.session_state.pop("trend_result", None)
 
+        stage = "Collecting YouTube data"
+        status = None
+
         try:
 
             with st.status(
@@ -399,6 +406,7 @@ if submitted:
                         "02 / Filtering relevant videos..."
                     )
 
+                    stage = "Filtering relevant videos"
                     filtered_videos = retry_ai(
                         filter_videos,
                         videos,
@@ -436,6 +444,7 @@ if submitted:
                             "03 / Generating personalized insights..."
                         )
 
+                        stage = "Generating personalized insights"
                         analysis = retry_ai(
                             analyze_trend,
                             filtered_videos,
@@ -453,13 +462,32 @@ if submitted:
                             expanded=False
                         )
 
-        except Exception:
+        except Exception as error:
 
-            st.error(
-                "The request could not be completed. "
-                "Please try again. Your YouTube data "
-                "may already be cached."
-            )
+            code = getattr(error, "code", None)
+            if code is None:
+                code = getattr(getattr(error, "response", None), "status_code", None)
+            # Do not log raw exceptions or request URLs: they may contain API keys.
+            logger.error("TrendRadar failed: stage=%s type=%s code=%s",
+                         stage, type(error).__name__,
+                         code if isinstance(code, int) else "unknown")
+            if status is not None:
+                status.update(label=f"{stage} failed", state="error", expanded=True)
+
+            if code in (500, 502, 503, 504):
+                message = "The service is temporarily unavailable after retries. Please try again shortly."
+            elif code == 429:
+                message = "The service rate limit or quota was reached. Please wait and check your API quota."
+            elif code in (401, 403):
+                message = "API authentication or access failed. Check the API keys and permissions in deployment settings."
+            elif code == 404:
+                message = "The configured API model or resource is unavailable. Check the model name and account access."
+            elif isinstance(error, (ValueError, KeyError, TypeError)):
+                message = "The service returned an unexpected response. Please retry."
+            else:
+                message = "The request failed. Check the deployment logs for the error type and retry."
+            st.error(f"{stage}: {message}")
+            st.caption("YouTube results may already be cached. Retrying does not always require another search.")
 
 
 # ==========================================

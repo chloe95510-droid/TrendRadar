@@ -324,34 +324,22 @@ st.caption(
 # ==========================================
 
 with st.form("trend_search"):
+    mode = st.radio("What would you like to do?", ["Discover trends for me", "Analyze a specific trend"], horizontal=True)
+    keyword = ""
+    if mode == "Analyze a specific trend":
+        keyword = st.text_input("Trend keyword", placeholder="e.g. GRWM, quiet luxury, 3-ingredient recipes")
+    niche = st.text_input("Your niche", placeholder="e.g. budget-friendly skincare for students")
+    niche_description = st.text_area("Describe your content", placeholder="What do you make, and what makes it distinct?", height=80)
+    audience = st.text_input("Audience and language / region", placeholder="e.g. Mandarin-speaking students in Taiwan")
+    styles = st.multiselect("Creative style", ["Funny", "Educational", "Storytelling", "Aesthetic", "Relatable", "Bold"], default=["Educational", "Relatable"])
+    with st.expander("Advanced settings"):
+        reference = st.text_area("Reference account or post links / notes", placeholder="Paste public links or describe examples")
+        goal = st.selectbox("Creation goal", ["Grow reach", "Increase engagement", "Build trust", "Drive sales", "Test a new format"])
+        days = st.select_slider("Look-back period", options=[3, 7, 14, 30], value=7, format_func=lambda x: f"{x} days")
+        excluded = st.text_input("Topics to exclude", placeholder="e.g. politics, medical claims")
+    submitted = st.form_submit_button("Discover trends" if mode == "Discover trends for me" else "Analyze trend", use_container_width=True, type="primary")
 
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        keyword = st.text_input(
-            "Trend keyword",
-            placeholder="e.g. GRWM, Quiet Luxury, ASMR"
-        )
-
-    with col2:
-
-        niche = st.text_input(
-            "Your content niche",
-            placeholder="e.g. Fashion, Beauty, Lifestyle"
-        )
-
-    submitted = st.form_submit_button(
-        "Analyze Trend",
-        use_container_width=True,
-        type="primary"
-    )
-
-st.caption(
-    "YouTube Data API  ·  Last 7 days  ·  "
-    "20 candidates  ·  AI relevance filtering"
-)
-
+st.caption("YouTube Data API · recent public video metadata · Gemini relevance analysis")
 
 # ==========================================
 # ANALYSIS PIPELINE
@@ -359,10 +347,10 @@ st.caption(
 
 if submitted:
 
-    if not keyword.strip() or not niche.strip():
+    if (mode == "Analyze a specific trend" and not keyword.strip()) or not niche.strip():
 
         st.warning(
-            "Please enter both a trend keyword and your niche."
+            "Please enter your niche and, for specific analysis, a trend keyword."
         )
 
     else:
@@ -383,7 +371,9 @@ if submitted:
                     "01 / Collecting YouTube data..."
                 )
 
-                videos = collect_videos(keyword.strip())
+                search_query = keyword.strip()
+                analysis_trend = search_query or "Current popular YouTube videos"
+                videos = collect_videos(search_query, days=days, region="TW" if "Taiwan" in audience else "US")
 
                 st.write(
                     f"Collected {len(videos)} candidate videos."
@@ -410,8 +400,8 @@ if submitted:
                     filtered_videos = retry_ai(
                         filter_videos,
                         videos,
-                        keyword,
-                        niche
+                        analysis_trend,
+                        niche + "\nAudience: " + audience + "\nStyle: " + ", ".join(styles) + "\nGoal: " + goal + "\nExclude: " + excluded + "\nReferences: " + reference
                     )
 
                     st.write(
@@ -433,7 +423,7 @@ if submitted:
                     else:
 
                         st.session_state["trend_result"] = {
-                            "keyword": keyword,
+                            "keyword": search_query or "Discover mode",
                             "niche": niche,
                             "videos": filtered_videos,
                             "candidate_count": len(videos),
@@ -448,8 +438,8 @@ if submitted:
                         analysis = retry_ai(
                             analyze_trend,
                             filtered_videos,
-                            keyword,
-                            niche
+                            analysis_trend,
+                            niche + "\nAudience: " + audience + "\nStyle: " + ", ".join(styles) + "\nGoal: " + goal
                         )
 
                         st.session_state[

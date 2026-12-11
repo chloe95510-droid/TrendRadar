@@ -6,9 +6,17 @@ from google import genai
 
 load_dotenv()
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+def get_client():
+    key = os.getenv("GEMINI_API_KEY")
+    if not key:
+        try:
+            import streamlit as st
+            key = st.secrets.get("GEMINI_API_KEY")
+        except Exception:
+            key = None
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is not configured in the app secrets")
+    return genai.Client(api_key=key)
 
 def analyze_trend(videos, trend, niche):
 
@@ -82,7 +90,7 @@ RULES:
 
     print("\nGenerating trend insights...", flush=True)
 
-    response = client.models.generate_content(
+    response = get_client().models.generate_content(
         model="gemini-3.8-flash",
         contents=prompt
     )

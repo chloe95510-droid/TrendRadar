@@ -6,9 +6,17 @@ from google.genai import types
 
 load_dotenv()
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+def get_client():
+    key = os.getenv("GEMINI_API_KEY")
+    if not key:
+        try:
+            import streamlit as st
+            key = st.secrets.get("GEMINI_API_KEY")
+        except Exception:
+            key = None
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is not configured in the app secrets")
+    return genai.Client(api_key=key)
 
 filter_prompt = """
 You are a social media content relevance analyst.
@@ -61,7 +69,7 @@ def filter_videos(videos, trend, niche):
     Use keep, reject or uncertain for decision.
     """
 
-    response = client.models.generate_content(
+    response = get_client().models.generate_content(
         model="gemini-3.8-flash",
         contents=prompt,
         config=types.GenerateContentConfig(

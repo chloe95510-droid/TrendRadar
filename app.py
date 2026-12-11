@@ -323,8 +323,9 @@ st.caption(
 # SEARCH FORM
 # ==========================================
 
+mode = st.radio("What would you like to do?", ["Discover trends for me", "Analyze a specific trend"], horizontal=True)
+
 with st.form("trend_search"):
-    mode = st.radio("What would you like to do?", ["Discover trends for me", "Analyze a specific trend"], horizontal=True)
     keyword = ""
     if mode == "Analyze a specific trend":
         keyword = st.text_input("Trend keyword", placeholder="e.g. GRWM, quiet luxury, 3-ingredient recipes")
@@ -401,7 +402,7 @@ if submitted:
                         filter_videos,
                         videos,
                         analysis_trend,
-                        niche + "\nAudience: " + audience + "\nStyle: " + ", ".join(styles) + "\nGoal: " + goal + "\nExclude: " + excluded + "\nReferences: " + reference
+                        niche + "\nContent: " + niche_description + "\nAudience: " + audience + "\nStyle: " + ", ".join(styles) + "\nGoal: " + goal + "\nExclude: " + excluded + "\nReferences: " + reference
                     )
 
                     st.write(
@@ -439,7 +440,7 @@ if submitted:
                             analyze_trend,
                             filtered_videos,
                             analysis_trend,
-                            niche + "\nAudience: " + audience + "\nStyle: " + ", ".join(styles) + "\nGoal: " + goal
+                            niche + "\nContent: " + niche_description + "\nAudience: " + audience + "\nStyle: " + ", ".join(styles) + "\nGoal: " + goal
                         )
 
                         st.session_state[

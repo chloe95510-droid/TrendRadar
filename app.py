@@ -372,8 +372,9 @@ if submitted:
                     "01 / Collecting YouTube data..."
                 )
 
-                search_query = keyword.strip()
-                analysis_trend = search_query or "Current popular YouTube videos"
+                search_query = keyword.strip() or niche.strip()
+                analysis_trend = search_query
+                st.text(f"Searching YouTube for {search_query} · past {days} days")
                 videos = collect_videos(search_query, days=days, region="TW" if "Taiwan" in audience else "US")
 
                 st.write(
@@ -383,8 +384,8 @@ if submitted:
                 if not videos:
 
                     status.update(
-                        label="No videos found",
-                        state="complete"
+                        label=f"No YouTube results in the past {days} days",
+                        state="complete", expanded=True
                     )
 
                     st.warning(
@@ -413,18 +414,18 @@ if submitted:
                     if not filtered_videos:
 
                         status.update(
-                            label="No relevant videos found",
-                            state="complete"
+                            label=f"0 of {len(videos)} videos matched your criteria",
+                            state="complete", expanded=True
                         )
 
                         st.warning(
-                            "Try a broader keyword or niche."
+                            "No video met the 75/100 relevance threshold. Try a shorter topic, review exclusions or extend the look-back period."
                         )
 
                     else:
 
                         st.session_state["trend_result"] = {
-                            "keyword": search_query or "Discover mode",
+                            "keyword": keyword.strip() or "Discover mode",
                             "niche": niche,
                             "videos": filtered_videos,
                             "candidate_count": len(videos),

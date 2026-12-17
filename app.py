@@ -1,6 +1,9 @@
 
 import streamlit as st
-import time
+try:
+    import httpx2 as httpx
+except ImportError:
+    import httpx
 import re
 import logging
 
@@ -208,18 +211,15 @@ def clean_title(title):
 
 def retry_ai(function, *args):
 
-    for attempt in range(3):
-
+    for attempt, model in enumerate(("gemini-3.5-flash-lite", "gemini-3.8-flash")):
         try:
-            return function(*args)
-
-        except errors.APIError as error:
-
-            if error.code not in (429, 500, 502, 503, 504) or attempt == 2:
+            return function(*args, model=model)
+        except (errors.APIError, httpx.TransportError, ValueError) as error:
+            code = getattr(error, "code", None)
+            if attempt or (code and code not in (404, 408, 429, 500, 502, 503, 504)):
                 raise
-
-            st.info("The AI service is busy. Retrying automatically...")
-            time.sleep(5 * (attempt + 1))
+            logger.warning("Retrying %s after %s code=%s", function.__name__, type(error).__name__, code)
+            st.info("Trying a second AI model...")
 
 
 def section_header(number, title):
@@ -465,7 +465,11 @@ if submitted:
             if status is not None:
                 status.update(label=f"{stage} failed", state="error", expanded=True)
 
-            if code in (500, 502, 503, 504):
+            if isinstance(error, RuntimeError) and "is not configured" in str(error):
+                message = str(error)
+            elif isinstance(error, httpx.TimeoutException):
+                message = "AI request timed out. Please retry."
+            elif code in (500, 502, 503, 504):
                 message = "The service is temporarily unavailable after retries. Please try again shortly."
             elif code == 429:
                 message = "The service rate limit or quota was reached. Please wait and check your API quota."
@@ -658,7 +662,7 @@ if result:
         )
 
         
-        if len(sections) == 5:
+        if all(i in sections for i in range(1, 6)):
 
             tab_names = [
                 "Trend Overview",

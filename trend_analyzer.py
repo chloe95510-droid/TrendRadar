@@ -16,9 +16,9 @@ def get_client():
             key = None
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not configured in the app secrets")
-    return genai.Client(api_key=key)
+    return genai.Client(api_key=key, http_options={"timeout": 45000, "retry_options": {"attempts": 1}})
 
-def analyze_trend(videos, trend, niche):
+def analyze_trend(videos, trend, niche, *, model="gemini-3.5-flash-lite"):
 
     if not videos:
         return "No relevant videos found."
@@ -90,9 +90,12 @@ RULES:
 
     print("\nGenerating trend insights...", flush=True)
 
-    response = get_client().models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt
-    )
+    with get_client() as client:
+        response = client.models.generate_content(
+            model=model,
+            contents=prompt
+        )
 
+    if not response.text:
+        raise ValueError("Empty analysis")
     return response.text
